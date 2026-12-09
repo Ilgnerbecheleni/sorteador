@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#103c33" />
   <meta name="description" content="Organize um amigo oculto com qualquer quantidade de participantes e links individuais, salvos até você encerrar." />
+  <meta property="og:title" content="Amigo Oculto — sorteador online" />
+  <meta property="og:description" content="Organize um amigo oculto com qualquer quantidade de participantes e links individuais, salvos até você encerrar." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%81%3C/text%3E%3C/svg%3E" />
   <title>Amigo Oculto — sorteador online</title>
   <style>
     :root {
@@ -105,6 +109,14 @@
     .result-top { flex-wrap:wrap; }
     .panel-head { align-items:flex-start; }
     .top-pill { white-space:normal; text-align:right; }
+    .steps { list-style: none; margin: 20px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    .steps li { display: flex; align-items: flex-start; gap: 11px; font-size: 14px; color: #3c5248; font-weight: 600; line-height: 1.5; }
+    .steps .step-num { flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--forest); color: white; font-size: 12px; font-weight: 850; }
+    .input-wrap.invalid { border-color: #c8543a; background: #fff6f3; }
+    .field-error { color: #a83d2a; font-size: 12px; margin: 6px 0 0; }
+    .bottom-actions { margin-top: 14px; }
+    .home-link { display: inline-block; margin-top: 16px; color: var(--forest); font-size: 13px; font-weight: 750; text-decoration: none; }
+    .home-link:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
@@ -119,6 +131,11 @@
         <div class="eyebrow">Sorteio simples e divertido</div>
         <h1>O presente é surpresa. <span class="accent">O sorteio é fácil.</span></h1>
         <p class="lead">Cadastre quantas pessoas quiser, envie os links individuais e mantenha o sorteio salvo até você decidir encerrá-lo.</p>
+        <ol class="steps">
+          <li><span class="step-num" aria-hidden="true">1</span> Digite o nome de cada participante ao lado.</li>
+          <li><span class="step-num" aria-hidden="true">2</span> Clique em "Fazer sorteio" e envie o link de cada um pelo WhatsApp ou e-mail.</li>
+          <li><span class="step-num" aria-hidden="true">3</span> Cada pessoa abre o próprio link e revela quem tirou — sem precisar instalar nada.</li>
+        </ol>
         <div class="features">
           <div class="feature"><span class="check" aria-hidden="true">✓</span> Ninguém tira a si mesmo</div>
           <div class="feature"><span class="check" aria-hidden="true">✓</span> Um sorteado por pessoa</div>
@@ -143,6 +160,7 @@
           <p class="hint">Envie o link individual para cada pessoa. O sorteio e todos os links ficam salvos neste navegador até você encerrar.</p>
           <div id="draw-error" class="error" role="alert"></div>
           <div id="results-list"></div>
+          <div class="bottom-actions"><button id="copy-all" class="secondary" type="button" style="width:100%;">📋 Copiar todos os links de uma vez</button></div>
           <div class="warning">🔒 O sorteio não é apagado ao recarregar ou fechar a página. Use o mesmo navegador e endereço do site. Limpar os dados do navegador pode apagar o sorteio. Não compartilhe links em grupos.</div>
           <button id="end-draw" class="primary" type="button" style="margin-top:18px;background:#a74532;">Encerrar sorteio</button>
           <p class="subtle">Somente o organizador encerra o sorteio. Não é necessário receber confirmação dos participantes.</p>
@@ -165,7 +183,8 @@
           <div aria-hidden="true">🎉 🎄 🎁</div>
         </div>
         <button id="hide-button" class="secondary hidden" type="button">Esconder resultado</button>
-        <p class="participant-status">Mantenha seu resultado em segredo. Guarde o link para consultar novamente. 🤫</p>
+        <p id="participant-status" class="participant-status">Mantenha seu resultado em segredo. Guarde o link para consultar novamente. 🤫</p>
+        <a class="home-link" href="./">← Criar meu próprio sorteio</a>
       </section>
     </main>
 
@@ -268,12 +287,27 @@
           label.htmlFor='person-'+i;
           const wrap=node('div','input-wrap'),num=node('span','person-number',String(i+1).padStart(2,'0'));
           const input=node('input');input.id='person-'+i;input.type='text';input.maxLength=45;input.autocomplete='off';input.placeholder='Digite o nome';input.value=name;
-          input.addEventListener('input',()=>{const next=clone(state);next.names[i]=input.value;save(next);});
+          input.addEventListener('input',()=>{const next=clone(state);next.names[i]=input.value;save(next);wrap.classList.remove('invalid');const fe=field.querySelector('.field-error');if(fe)fe.remove();});
+          input.addEventListener('keydown',e=>{
+            if(e.key!=='Enter')return;
+            e.preventDefault();
+            const nextInput=$('person-'+(i+1));
+            if(nextInput)nextInput.focus();else $('add-person').click();
+          });
           const remove=btn('×',()=>{if(state.draw||state.names.length<=2)return;const next=clone(state);next.names.splice(i,1);if(save(next))renderNames();},'remove');
           remove.disabled=state.names.length<=2;remove.setAttribute('aria-label','Remover participante '+(i+1));
           wrap.append(num,input,remove);field.append(label,wrap);list.append(field);
         });
         $('name-count').textContent=state.names.length+' pessoas';
+      }
+      function markFieldInvalid(i,message){
+        const field=$('person-'+i).closest('.person-field');
+        field.querySelector('.input-wrap').classList.add('invalid');
+        if(!field.querySelector('.field-error'))field.append(node('p','field-error',message));
+      }
+      function clearFieldErrors(){
+        document.querySelectorAll('#name-list .invalid').forEach(w=>w.classList.remove('invalid'));
+        document.querySelectorAll('#name-list .field-error').forEach(e=>e.remove());
       }
       function renderResults(){
         const entries=state.draw.entries,list=$('results-list');
@@ -284,9 +318,15 @@
           tag.append(node('span','avatar',String(i+1).padStart(2,'0')),node('span','',entry.person));
           head.append(tag);item.append(head);
           const actions=node('div','result-actions');
-          actions.append(btn('Copiar link',function(){copyText(entry.link,this);}),btn('WhatsApp',()=>share('🎁 Olá, '+entry.person+'! Seu amigo oculto está pronto. Abra seu link individual para descobrir quem você tirou:\n\n'+entry.link+'\n\n🤫 Não compartilhe seu resultado!'),'secondary whatsapp'));
+          const message='🎁 Olá, '+entry.person+'! Seu amigo oculto está pronto. Abra seu link individual para descobrir quem você tirou:\n\n'+entry.link+'\n\n🤫 Não compartilhe seu resultado!';
+          const mailLink=btn('E-mail',()=>{},'secondary');
+          mailLink.addEventListener('click',()=>{window.location.href='mailto:?subject='+encodeURIComponent('🎁 Seu amigo oculto está pronto!')+'&body='+encodeURIComponent(message);});
+          actions.append(btn('Copiar link',function(){copyText(entry.link,this);}),btn('WhatsApp',()=>share(message),'secondary whatsapp'),mailLink);
           item.append(actions);list.append(item);
         });
+      }
+      function allLinksText(entries){
+        return '🎁 Amigo Oculto — links individuais\n\n'+entries.map(e=>e.person+': '+e.link).join('\n')+'\n\n⚠️ Envie cada link apenas para a pessoa correspondente. Não poste em grupos.';
       }
       function render(){
         const active=!!state.draw;
@@ -300,12 +340,19 @@
         if(save(next)){renderNames();$('person-'+(state.names.length-1)).focus();}
       });
       $('draw-form').addEventListener('submit',async e=>{
-        e.preventDefault();err('');
+        e.preventDefault();err('');clearFieldErrors();
         if(state.draw||busy)return;
         const names=state.names.map(clean);
-        if(names.length<2||names.some(n=>!n))return err('Preencha todos os nomes. O mínimo é 2 pessoas.');
-        if(names.some(n=>n.length>45))return err('Cada nome deve ter até 45 caracteres.');
-        if(new Set(names.map(normalized)).size!==names.length)return err('Use nomes diferentes. Se houver nomes iguais, adicione o sobrenome.');
+        if(names.length<2)return err('Adicione pelo menos 2 participantes.');
+        let hasEmpty=false;
+        names.forEach((n,i)=>{if(!n){markFieldInvalid(i,'Preencha o nome.');hasEmpty=true;}});
+        if(hasEmpty)return err('Preencha o nome de todos os participantes destacados acima.');
+        let hasLong=false;
+        names.forEach((n,i)=>{if(n.length>45){markFieldInvalid(i,'Use até 45 caracteres.');hasLong=true;}});
+        if(hasLong)return err('Alguns nomes passam de 45 caracteres. Encurte os nomes destacados acima.');
+        const seen=new Map();let hasDup=false;
+        names.forEach((n,i)=>{const key=normalized(n);if(seen.has(key)){markFieldInvalid(i,'Nome repetido.');markFieldInvalid(seen.get(key),'Nome repetido.');hasDup=true;}else seen.set(key,i);});
+        if(hasDup)return err('Há nomes repetidos (destacados acima). Se forem pessoas diferentes, adicione o sobrenome.');
         if(!window.isSecureContext||!globalThis.crypto?.subtle)return err('Abra o site em HTTPS para realizar o sorteio.');
         if(!storageOK)return err('Ative o armazenamento local do navegador para continuar.');
         busy=true;const button=$('draw-button');button.disabled=true;button.textContent='Preparando e salvando...';
@@ -321,6 +368,7 @@
         }catch(e){err('Não foi possível salvar o sorteio. Confira a conexão HTTPS e tente novamente.');}
         finally{busy=false;button.disabled=false;button.textContent='✦ Fazer sorteio';}
       });
+      $('copy-all').addEventListener('click',function(){if(state.draw)copyText(allLinksText(state.draw.entries),this);});
       $('end-draw').addEventListener('click',()=>{
         if(!state.draw||busy)return;
         if(!window.confirm('Encerrar o sorteio vigente? A lista de links será removida deste navegador. Os links já enviados continuarão funcionando.'))return;
@@ -337,7 +385,13 @@
         let data=null;
         reveal.disabled=true;
         try{data=await decodeLink(location.hash);reveal.disabled=false;}
-        catch(e){err('Convite inválido. Peça um novo link ao organizador.','participant-error');return;}
+        catch(e){
+          err('Este link de convite não é válido ou está incompleto. Peça ao organizador para reenviar o link individual.','participant-error');
+          reveal.classList.add('hidden');
+          $('participant-status').classList.add('hidden');
+          $('invite-lead').classList.add('hidden');
+          return;
+        }
         reveal.addEventListener('click',()=>{
           $('sender-name').textContent='Para '+data.person;$('recipient-name').textContent=data.recipient;
           $('revealed').classList.remove('hidden');$('hide-button').classList.remove('hidden');reveal.classList.add('hidden');
